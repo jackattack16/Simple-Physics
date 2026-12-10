@@ -24,7 +24,7 @@ function update(time) {
 requestAnimationFrame(update);
 
 SPAWN_POINT_BUTTON.addEventListener("click", (event) => {
-    WORLD.add_point(25, 20, false, 5, 1);
+    WORLD.add_point();
 });
 SPAWN_POLYGON_BUTTON.addEventListener("click", (event) => {
     WORLD.add_polygon();

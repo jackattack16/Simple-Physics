@@ -10,8 +10,6 @@ export class World {
     #collision_lines = [];
 
     constructor(gravity) {
-        const c_width = Render.canvas.width;
-        const c_height = Render.canvas.height;
         const left = Render.to_world_x(0);
         const right = Render.to_world_x(Render.canvas.width);
         const top = Render.to_world_y(0);
@@ -37,17 +35,10 @@ export class World {
         );
         this.gravity = gravity;
     }
-    add_point(x, y, fixed, mass, radius) {
-        let new_point = new Point(
-            x,
-            y,
-            fixed,
-            mass,
-            radius,
-            true,
-            this.gravity,
+    add_point() {
+        this.#points.push(
+            new Point(Render.cam_x, Render.to_world_y(100), false, 5, 0.25),
         );
-        this.#points.push(new_point);
     }
 
     update(dt) {
@@ -56,7 +47,7 @@ export class World {
             point.update(dt, [], this.#collision_lines);
         });
         this.#polygons.forEach((polygon) => {
-            polygon.update(dt);
+            polygon.update(dt, this.#collision_lines);
         });
 
         // Render
@@ -84,15 +75,10 @@ export class World {
     }
 
     add_polygon() {
-        // let point1 = new Vertex(50, 0);
-        // let point2 = new Vertex(75, 2);
-        // let point3 = new Vertex(70, 12.5);
-        // let point4 = new Vertex(68, 15);
-        // let point5 = new Vertex(60, 5);
-        // const new_polygon = new Polygon(
-        //     [point1, point2, point3, point4, point5],
-        //     50,
-        // );
-        this.#polygons.push(new Polygon(Polygon.generate_random(50, 10), 50));
+        const spawn_x = Render.cam_x;
+        const spawn_y = Render.to_world_y(Render.canvas.height * 0.25);
+        this.#polygons.push(
+            new Polygon(Polygon.generate_random(spawn_x, spawn_y, 15, 3), 50),
+        );
     }
 }

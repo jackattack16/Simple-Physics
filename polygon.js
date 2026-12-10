@@ -2,6 +2,7 @@ import { Point } from "./point.js";
 import { Line2d } from "./line2d.js";
 import { Vector2D } from "./vector.js";
 import { Vertex } from "./vertex.js";
+import { Render } from "./render.js";
 
 export class Polygon {
     #vertices;
@@ -29,7 +30,13 @@ export class Polygon {
         }
 
         const centroid = Polygon.calculate_centroid(vertices);
-        this.#centroid = new Point(centroid[0], centroid[1], false, mass, 0.5);
+        this.#centroid = new Point(
+            centroid[0],
+            centroid[1],
+            false,
+            mass,
+            3 / Render.PPM,
+        );
         this.#moment_of_inertia = this.calculate_moment_of_inertia();
     }
 
@@ -92,7 +99,7 @@ export class Polygon {
 
         this.#centroid.render("#0000FF");
     }
-    update(dt) {
+    update(dt, collision_lines = []) {
         let forces = [];
         let net_torque = 0;
         this.#lines.forEach((line) => {
@@ -120,9 +127,91 @@ export class Polygon {
         this.#vertices.forEach((vertex) => {
             vertex.update(change, d_angle, cx, cy);
         });
-
+        if (collision_lines.length > 0) {
+            this.check_collision(collision_lines);
+        }
         this.#lines.forEach((line) => {
             line.update_geometry();
+        });
+    }
+
+    check_collision(c_lines) {
+        c_lines.forEach((line) => {
+            this.#vertices.forEach((vertex) => {
+                const lever = Vector2D.from_vertices(
+                    this.#centroid.get_vertex(),
+                    vertex,
+                );
+
+                const rotational_velocity = new Vector2D(
+                    -this.#angular_velocity * lever.get_y(),
+                    this.#angular_velocity * lever.get_x(),
+                );
+
+                const vertex_velocity = Vector2D.add(
+                    this.#centroid.get_velocity_vector(),
+                    rotational_velocity,
+                );
+
+                const collision_result = line.vertex_collision(
+                    vertex,
+                    vertex_velocity,
+                );
+
+                if (collision_result.hit) {
+                    this.push_shape(collision_result.push);
+
+                    const fraction_top =
+                        -(1 + collision_result.restitution) *
+                        Vector2D.dot_product(
+                            vertex_velocity,
+                            collision_result.normal,
+                        );
+
+                    const fraction_bottom =
+                        1 / this.#mass +
+                        Vector2D.cross_product(
+                            lever,
+                            collision_result.normal,
+                        ) **
+                            2 /
+                            this.#moment_of_inertia;
+
+                    const j = fraction_top / fraction_bottom;
+
+                    const j_times_normal = Vector2D.scalar_multiplication(
+                        collision_result.normal,
+                        j,
+                    );
+
+                    const delta_velocity = Vector2D.scalar_divide(
+                        j_times_normal,
+                        this.#mass,
+                    );
+
+                    const delta_ang_velocity =
+                        Vector2D.cross_product(lever, j_times_normal) /
+                        this.#moment_of_inertia;
+
+                    this.#centroid.add_velocity(
+                        delta_velocity.get_x(),
+                        delta_velocity.get_y(),
+                    );
+
+                    this.#angular_velocity += delta_ang_velocity;
+                }
+            });
+        });
+    }
+
+    push_shape(amount) {
+        const push_x = amount.get_x();
+        const push_y = amount.get_y();
+
+        this.#centroid.translate(push_x, push_y);
+
+        this.#vertices.forEach((vertex) => {
+            vertex.translate(push_x, push_y);
         });
     }
 
@@ -153,7 +242,7 @@ export class Polygon {
         return (this.#mass / 6) * (sum1 / sum2);
     }
 
-    static generate_random(cx, cy, num_points = 15, max_r = 12) {
+    static generate_random(cx, cy, num_points = 15, max_r = 5) {
         const pts = [];
         for (let i = 0; i < num_points; i++) {
             const angle = Math.random() * 2 * Math.PI;

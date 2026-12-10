@@ -107,6 +107,16 @@ export class Point {
         });
     }
 
+    translate(dx, dy) {
+        this.#x += dx;
+        this.#y += dy;
+    }
+
+    add_velocity(dvx, dvy) {
+        this.#vel_x += dvx;
+        this.#vel_y += dvy;
+    }
+
     end_force(identifier) {
         let updated_forces = [];
         this.#forces.forEach((force) => {

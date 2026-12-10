@@ -8,8 +8,9 @@ export class CollisionLine {
     #surface_normal;
     #line_vector;
     #restitution;
+    #coeff_kenetic_friction;
 
-    constructor(vertex1, vertex2, normal_points_to, restitution = 1) {
+    constructor(vertex1, vertex2, normal_points_to, restitution = 0.5) {
         this.#start_vertex = vertex1;
         this.#end_vertex = vertex2;
         this.#line_vector = Vector2D.from_vertices(
@@ -17,7 +18,7 @@ export class CollisionLine {
             this.#end_vertex,
         );
         this.#restitution = restitution;
-
+        this.#coeff_kenetic_friction = 0.57;
         const normal_vectors = Vector2D.normal_between_points(vertex1, vertex2);
         const start_to_point = Vector2D.from_vertices(
             this.#start_vertex,
@@ -50,7 +51,12 @@ export class CollisionLine {
             this.#surface_normal,
             dir_vector,
         );
-        if (distance <= radius && normal_dot_dir < 0) {
+
+        const t =
+            Vector2D.dot_product(start_to_center, this.#line_vector) /
+            this.#line_vector.get_square();
+
+        if (distance <= radius && normal_dot_dir < 0 && t >= 0 && t <= 1) {
             const new_dir = Vector2D.subtract(
                 dir_vector,
                 Vector2D.scalar_multiplication(
@@ -81,6 +87,75 @@ export class CollisionLine {
                 pos: center,
             };
         }
+    }
+
+    vertex_collision(vertex, vertex_vel) {
+        const start_to_center = Vector2D.from_vertices(
+            this.#start_vertex,
+            vertex,
+        );
+
+        const distance = Vector2D.dot_product(
+            start_to_center,
+            this.#surface_normal,
+        );
+
+        const normal_dot_dir = Vector2D.dot_product(
+            this.#surface_normal,
+            vertex_vel,
+        );
+
+        const t =
+            Vector2D.dot_product(start_to_center, this.#line_vector) /
+            this.#line_vector.get_square();
+
+        if (distance <= 0 && t >= 0 && t <= 1 && normal_dot_dir < 0) {
+            const push = Vector2D.scalar_multiplication(
+                this.#surface_normal,
+                -distance,
+            );
+            return {
+                hit: true,
+                normal: this.#surface_normal,
+                push: push,
+                restitution: this.#restitution,
+            };
+        } else {
+            return {
+                hit: false,
+            };
+        }
+    }
+
+    should_apply_friction(vertex1, vertex2, velocity) {
+        // 1. Parallel to line
+        // 2. Distance is within x
+        // 3. Velocity is > 0
+
+        const input_line_vector = Vector2D.from_vertices(vertex1, vertex2);
+        if (velocity.get_magnitude() > 0) {
+            if (
+                Vector2D.dot_product(input_line_vector, this.#line_vector) === 1
+            ) {
+                const start_to_line = Vector2D.from_vertices(
+                    this.#start_vertex,
+                    vertex1,
+                );
+
+                const fraction_top = Math.abs(
+                    Vector2D.cross_product(this.#line_vector, start_to_line),
+                );
+
+                const distance =
+                    fraction_top / this.#line_vector.get_magnitude();
+
+                if (distance < 0.05) {
+                    return this.#coeff_kenetic_friction;
+                }
+            }
+        }
+
+        return 0;
     }
 
     render() {

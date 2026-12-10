@@ -2,11 +2,11 @@ import { Vector2D } from "./vector.js";
 import { Vertex } from "./vertex.js";
 
 export class Render {
-    static PPM = 5;
+    static PPM = 55;
     static canvas = document.getElementById("canvas");
     static ctx = this.canvas.getContext("2d");
-    static cam_x = 50;
-    static cam_y = 40;
+    static cam_x = 0;
+    static cam_y = 0;
 
     static to_screen_x(x) {
         return (x - Render.cam_x) * Render.PPM + Render.canvas.width / 2;

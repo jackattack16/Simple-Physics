@@ -26,7 +26,12 @@ export class Vertex {
     }
 
     render(color = "#000000") {
-        Render.draw_point(this.#x, this.#y, 0.5, color);
+        Render.draw_point(this.#x, this.#y, 2.5 / Render.PPM, color);
+    }
+
+    translate(dx, dy) {
+        this.#x += dx;
+        this.#y += dy;
     }
 
     static calculate_distance(vertex1, vertex2) {
