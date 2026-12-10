@@ -1,3 +1,4 @@
+import { CollisionLine } from "./collision_line.js";
 import { Point } from "./point.js";
 import { Polygon } from "./polygon.js";
 import { Render } from "./render.js";
@@ -6,7 +7,36 @@ export class World {
     gravity;
     #points = [];
     #polygons = [];
+    #collision_lines = [];
 
+    constructor(gravity) {
+        const c_width = Render.canvas.width;
+        const c_height = Render.canvas.height;
+        const left = Render.to_world_x(0);
+        const right = Render.to_world_x(Render.canvas.width);
+        const top = Render.to_world_y(0);
+        const bottom = Render.to_world_y(Render.canvas.height);
+        const center = new Vertex(Render.cam_x, Render.cam_y);
+
+        const top_left = new Vertex(left, top);
+        const top_right = new Vertex(right, top);
+        const bottom_left = new Vertex(left, bottom);
+        const bottom_right = new Vertex(right, bottom);
+
+        this.#collision_lines.push(
+            new CollisionLine(top_left, top_right, center),
+        );
+        this.#collision_lines.push(
+            new CollisionLine(top_left, bottom_left, center),
+        );
+        this.#collision_lines.push(
+            new CollisionLine(bottom_left, bottom_right, center),
+        );
+        this.#collision_lines.push(
+            new CollisionLine(top_right, bottom_right, center),
+        );
+        this.gravity = gravity;
+    }
     add_point(x, y, fixed, mass, radius) {
         let new_point = new Point(
             x,
@@ -23,7 +53,7 @@ export class World {
     update(dt) {
         // Update each points position
         this.#points.forEach((point) => {
-            point.update(dt);
+            point.update(dt, [], this.#collision_lines);
         });
         this.#polygons.forEach((polygon) => {
             polygon.update(dt);
@@ -36,6 +66,10 @@ export class World {
         });
         this.#polygons.forEach((polygon) => {
             polygon.render();
+        });
+
+        this.#collision_lines.forEach((line) => {
+            line.render();
         });
 
         const FPS = Math.round(1 / dt);

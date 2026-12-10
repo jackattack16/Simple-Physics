@@ -85,6 +85,15 @@ export class Vector2D {
         };
     }
 
+    get_normal() {
+        const normalccw = new Vector2D(-1 * this.get_y(), this.get_x());
+        const noramlcw = new Vector2D(this.get_y(), -1 * this.get_x());
+        return {
+            ccw: normalccw,
+            cw: noramlcw,
+        };
+    }
+
     static from_vertices(vertex1, vertex2) {
         return new Vector2D(
             vertex2.get_x() - vertex1.get_x(),

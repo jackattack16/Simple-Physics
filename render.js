@@ -93,4 +93,11 @@ export class Render {
             Render.canvas.height - 5,
         );
     }
+
+    static to_world_x(px) {
+        return (px - Render.canvas.width / 2) / Render.PPM + Render.cam_x;
+    }
+    static to_world_y(py) {
+        return (py - Render.canvas.height / 2) / Render.PPM + Render.cam_y;
+    }
 }

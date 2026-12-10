@@ -61,7 +61,7 @@ export class Point {
         });
     }
 
-    update(dt, additional_forces = []) {
+    update(dt, additional_forces = [], collision_lines = []) {
         if (!this.#fixed) {
             this.apply_impulses();
             this.#impule_queue = [];
@@ -83,8 +83,28 @@ export class Point {
             this.#vel_y = this.#vel_y + dt * y_accel;
             this.#vel_x = this.#vel_x + dt * x_accel;
 
+            if (collision_lines.length > 0) {
+                this.check_collision(collision_lines);
+            }
+
             return { dx: dx, dy: dy };
         }
+    }
+
+    check_collision(collision_lines) {
+        collision_lines.forEach((line) => {
+            const dir_vector = new Vector2D(this.#vel_x, this.#vel_y);
+            const result = line.circle_collision(
+                new Vertex(this.#x, this.#y),
+                this.#radius,
+                dir_vector,
+            );
+            this.#vel_x = result.dir.get_x();
+            this.#vel_y = result.dir.get_y();
+
+            this.#x = result.pos.get_x();
+            this.#y = result.pos.get_y();
+        });
     }
 
     end_force(identifier) {

@@ -120,6 +120,7 @@ export class Polygon {
         this.#vertices.forEach((vertex) => {
             vertex.update(change, d_angle, cx, cy);
         });
+
         this.#lines.forEach((line) => {
             line.update_geometry();
         });
@@ -152,20 +153,48 @@ export class Polygon {
         return (this.#mass / 6) * (sum1 / sum2);
     }
 
-    static generate_random(cx, cy, num_vertices = 6, min_r = 5, max_r = 15) {
-        const vertices = [];
-        const step = (2 * Math.PI) / num_vertices;
-
-        for (let i = 0; i < num_vertices; i++) {
-            // Keeping angle inside its slice ensures vertices stay sorted
-            const angle = i * step + Math.random() * step * 0.6;
-            const r = min_r + Math.random() * (max_r - min_r);
-
-            vertices.push(
+    static generate_random(cx, cy, num_points = 15, max_r = 12) {
+        const pts = [];
+        for (let i = 0; i < num_points; i++) {
+            const angle = Math.random() * 2 * Math.PI;
+            const r = Math.sqrt(Math.random()) * max_r;
+            pts.push(
                 new Vertex(cx + r * Math.cos(angle), cy + r * Math.sin(angle)),
             );
         }
 
-        return vertices;
+        // Sort by x, then y
+        pts.sort((a, b) => a.get_x() - b.get_x() || a.get_y() - b.get_y());
+
+        const cross = (o, a, b) =>
+            (a.get_x() - o.get_x()) * (b.get_y() - o.get_y()) -
+            (a.get_y() - o.get_y()) * (b.get_x() - o.get_x());
+
+        const lower = [];
+        for (const p of pts) {
+            while (
+                lower.length >= 2 &&
+                cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0
+            ) {
+                lower.pop();
+            }
+            lower.push(p);
+        }
+
+        const upper = [];
+        for (let i = pts.length - 1; i >= 0; i--) {
+            const p = pts[i];
+            while (
+                upper.length >= 2 &&
+                cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0
+            ) {
+                upper.pop();
+            }
+            upper.push(p);
+        }
+
+        lower.pop();
+        upper.pop();
+        return lower.concat(upper); // guaranteed convex & clockwise on screen
     }
 }
