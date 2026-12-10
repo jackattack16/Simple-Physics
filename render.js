@@ -94,6 +94,27 @@ export class Render {
         );
     }
 
+    static draw_path(verticies, color = "#000000") {
+        if (verticies.length < 2) return;
+        const start_color = Render.ctx.strokeStyle;
+        Render.ctx.strokeStyle = color;
+        Render.ctx.beginPath();
+
+        Render.ctx.moveTo(
+            Render.to_screen_x(verticies[0].get_x()),
+            Render.to_screen_y(verticies[0].get_y()),
+        );
+        for (let i = 1; i < verticies.length; i++) {
+            Render.ctx.lineTo(
+                Render.to_screen_x(verticies[i].get_x()),
+                Render.to_screen_y(verticies[i].get_y()),
+            );
+        }
+
+        Render.ctx.stroke();
+        Render.ctx.strokeStyle = start_color;
+    }
+
     static to_world_x(px) {
         return (px - Render.canvas.width / 2) / Render.PPM + Render.cam_x;
     }

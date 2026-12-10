@@ -35,5 +35,5 @@ SPAWN_BOTH_BUTTON.addEventListener("click", (event) => {
 });
 
 document.addEventListener("keypress", (event) => {
-    if (event.key === " ") WORLD.jump_point();
+    if (event.key === " ") WORLD.jump_all();
 });

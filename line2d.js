@@ -31,6 +31,14 @@ export class Line2d {
         );
     }
 
+    get_start() {
+        return this.#start_vertex;
+    }
+
+    get_end() {
+        return this.#end_vertex;
+    }
+
     render() {
         Render.draw_line(this.#start_vertex, this.#end_vertex);
 

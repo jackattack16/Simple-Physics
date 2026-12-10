@@ -14,6 +14,7 @@ export class Point {
     #air_density = 1.2;
     #forces = [];
     #impule_queue = [];
+    #history = [];
 
     constructor(
         x,
@@ -86,6 +87,7 @@ export class Point {
             if (collision_lines.length > 0) {
                 this.check_collision(collision_lines);
             }
+            this.#history.push(new Vertex(this.#x, this.#y));
 
             return { dx: dx, dy: dy };
         }
@@ -153,6 +155,7 @@ export class Point {
 
     render(color = "#000000") {
         Render.draw_point(this.#x, this.#y, this.#radius, color);
+        // Render.draw_path(this.#history, color);
     }
 
     get_vertex() {

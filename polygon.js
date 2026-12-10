@@ -128,80 +128,118 @@ export class Polygon {
             vertex.update(change, d_angle, cx, cy);
         });
         if (collision_lines.length > 0) {
-            this.check_collision(collision_lines);
+            this.check_collision(collision_lines, dt);
         }
         this.#lines.forEach((line) => {
             line.update_geometry();
         });
     }
 
-    check_collision(c_lines) {
-        c_lines.forEach((line) => {
-            this.#vertices.forEach((vertex) => {
+    add_impulse(x, y) {
+        this.#centroid.add_impulse(x, y);
+    }
+
+    check_collision(c_lines, dt) {
+        if (dt <= 0) return;
+
+        const inverse_mass = 1 / this.#mass;
+        const inverse_inertia = 1 / this.#moment_of_inertia;
+
+        const speed_along = (axis, lever_cross_axis) =>
+            Vector2D.dot_product(this.#centroid.get_velocity_vector(), axis) +
+            this.#angular_velocity * lever_cross_axis;
+
+        const apply_impulse = (axis, lever_cross_axis, impulse) => {
+            this.#centroid.add_velocity(
+                axis.get_x() * impulse * inverse_mass,
+                axis.get_y() * impulse * inverse_mass,
+            );
+            this.#angular_velocity +=
+                lever_cross_axis * impulse * inverse_inertia;
+        };
+
+        for (const line of c_lines) {
+            const contacts = [];
+            let deepest = 0;
+
+            for (const vertex of this.#vertices) {
+                const hit = line.vertex_contact(vertex);
+                if (!hit || hit.distance > 0.005) continue;
+
                 const lever = Vector2D.from_vertices(
                     this.#centroid.get_vertex(),
                     vertex,
                 );
-
-                const rotational_velocity = new Vector2D(
-                    -this.#angular_velocity * lever.get_y(),
-                    this.#angular_velocity * lever.get_x(),
+                const tangent = new Vector2D(
+                    -hit.normal.get_y(),
+                    hit.normal.get_x(),
                 );
 
-                const vertex_velocity = Vector2D.add(
-                    this.#centroid.get_velocity_vector(),
-                    rotational_velocity,
-                );
+                deepest = Math.max(deepest, -hit.distance);
+                contacts.push({
+                    ...hit,
+                    tangent,
+                    rn: Vector2D.cross_product(lever, hit.normal),
+                    rt: Vector2D.cross_product(lever, tangent),
+                    normal_impulse: 0,
+                    friction_impulse: 0,
+                });
+            }
 
-                const collision_result = line.vertex_collision(
-                    vertex,
-                    vertex_velocity,
-                );
+            if (contacts.length === 0) continue;
 
-                if (collision_result.hit) {
-                    this.push_shape(collision_result.push);
+            this.push_shape(
+                Vector2D.scalar_multiplication(contacts[0].normal, deepest),
+            );
 
-                    const fraction_top =
-                        -(1 + collision_result.restitution) *
-                        Vector2D.dot_product(
-                            vertex_velocity,
-                            collision_result.normal,
-                        );
+            for (const contact of contacts) {
+                const initial_vn = speed_along(contact.normal, contact.rn);
+                const gap = Math.max(0, contact.distance + deepest);
+                contact.target_speed =
+                    contact.distance <= 0 && initial_vn <= -1
+                        ? -contact.restitution * initial_vn
+                        : -gap / dt;
+            }
 
-                    const fraction_bottom =
-                        1 / this.#mass +
-                        Vector2D.cross_product(
-                            lever,
-                            collision_result.normal,
-                        ) **
-                            2 /
-                            this.#moment_of_inertia;
+            for (let pass = 0; pass < 12; pass++) {
+                for (const contact of contacts) {
+                    const vn = speed_along(contact.normal, contact.rn);
+                    const normal_denominator =
+                        inverse_mass + contact.rn ** 2 * inverse_inertia;
+                    const old_normal = contact.normal_impulse;
 
-                    const j = fraction_top / fraction_bottom;
-
-                    const j_times_normal = Vector2D.scalar_multiplication(
-                        collision_result.normal,
-                        j,
+                    contact.normal_impulse = Math.max(
+                        0,
+                        old_normal +
+                            (contact.target_speed - vn) / normal_denominator,
+                    );
+                    apply_impulse(
+                        contact.normal,
+                        contact.rn,
+                        contact.normal_impulse - old_normal,
                     );
 
-                    const delta_velocity = Vector2D.scalar_divide(
-                        j_times_normal,
-                        this.#mass,
+                    const vt = speed_along(contact.tangent, contact.rt);
+                    const tangent_denominator =
+                        inverse_mass + contact.rt ** 2 * inverse_inertia;
+                    const old_friction = contact.friction_impulse;
+                    const limit = contact.friction * contact.normal_impulse;
+
+                    contact.friction_impulse = Math.max(
+                        -limit,
+                        Math.min(
+                            limit,
+                            old_friction - vt / tangent_denominator,
+                        ),
                     );
-
-                    const delta_ang_velocity =
-                        Vector2D.cross_product(lever, j_times_normal) /
-                        this.#moment_of_inertia;
-
-                    this.#centroid.add_velocity(
-                        delta_velocity.get_x(),
-                        delta_velocity.get_y(),
+                    apply_impulse(
+                        contact.tangent,
+                        contact.rt,
+                        contact.friction_impulse - old_friction,
                     );
-
-                    this.#angular_velocity += delta_ang_velocity;
                 }
-            });
-        });
+            }
+        }
     }
 
     push_shape(amount) {

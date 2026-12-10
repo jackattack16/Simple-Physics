@@ -3,6 +3,7 @@ import { Point } from "./point.js";
 import { Polygon } from "./polygon.js";
 import { Render } from "./render.js";
 import { Vertex } from "./vertex.js";
+import { Math_Helpers } from "./Math.js";
 export class World {
     gravity;
     #points = [];
@@ -21,6 +22,18 @@ export class World {
         const bottom_left = new Vertex(left, bottom);
         const bottom_right = new Vertex(right, bottom);
 
+        const bottom_midpoint = Vertex.calculate_midpoint(
+            bottom_left,
+            bottom_right,
+        );
+
+        const right_midpoint = Vertex.calculate_midpoint(
+            top_right,
+            bottom_right,
+        );
+        this.#collision_lines.push(
+            new CollisionLine(bottom_midpoint, right_midpoint, center, 0.25),
+        );
         this.#collision_lines.push(
             new CollisionLine(top_left, top_right, center),
         );
@@ -33,12 +46,8 @@ export class World {
         this.#collision_lines.push(
             new CollisionLine(top_right, bottom_right, center),
         );
+
         this.gravity = gravity;
-    }
-    add_point() {
-        this.#points.push(
-            new Point(Render.cam_x, Render.to_world_y(100), false, 5, 0.25),
-        );
     }
 
     update(dt) {
@@ -67,18 +76,42 @@ export class World {
         Render.draw_fps(FPS);
     }
 
-    jump_point() {
-        if (this.#points.length > 0) {
-            this.#points[0].add_impulse(10, -50);
-            console.log(9);
-        }
+    jump_all() {
+        this.#points.forEach((point) => {
+            point.add_impulse(0, -100);
+        });
+        this.#polygons.forEach((polygons) => {
+            polygons.add_impulse(0, -100);
+        });
+    }
+
+    add_point() {
+        const spawn_x = Render.cam_x + 5;
+        const spawn_y = Render.to_world_y(Render.canvas.height * 0.25);
+        this.#points.push(
+            new Point(
+                spawn_x,
+                spawn_y,
+                false,
+                Math_Helpers.get_random_between(5, 100),
+                0.25,
+            ),
+        );
     }
 
     add_polygon() {
         const spawn_x = Render.cam_x;
         const spawn_y = Render.to_world_y(Render.canvas.height * 0.25);
         this.#polygons.push(
-            new Polygon(Polygon.generate_random(spawn_x, spawn_y, 15, 3), 50),
+            new Polygon(
+                Polygon.generate_random(
+                    spawn_x,
+                    spawn_y,
+                    Math_Helpers.get_random_between(4, 25),
+                    Math_Helpers.get_random_between(1, 3),
+                ),
+                Math_Helpers.get_random_between(5, 10),
+            ),
         );
     }
 }
