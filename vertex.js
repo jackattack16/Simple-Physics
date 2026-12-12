@@ -46,4 +46,18 @@ export class Vertex {
 
         return new Vertex(x, y);
     }
+
+    static add(vertex1, vertex2) {
+        return new Vertex(
+            vertex1.get_x() + vertex2.get_x(),
+            vertex1.get_y() + vertex2.get_y(),
+        );
+    }
+
+    static subtract(vertex1, vertex2) {
+        return new Vertex(
+            vertex1.get_x() - vertex2.get_x(),
+            vertex1.get_y() - vertex2.get_y(),
+        );
+    }
 }

@@ -37,3 +37,24 @@ SPAWN_BOTH_BUTTON.addEventListener("click", (event) => {
 document.addEventListener("keypress", (event) => {
     if (event.key === " ") WORLD.jump_all();
 });
+
+const canvas = document.getElementById("canvas");
+const to_canvas_pos = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    return [
+        event.clientX - rect.left - canvas.clientLeft,
+        event.clientY - rect.top - canvas.clientTop,
+    ];
+};
+
+canvas.addEventListener("mousedown", (event) => {
+    WORLD.start_drag(...to_canvas_pos(event));
+});
+
+window.addEventListener("mousemove", (event) => {
+    WORLD.drag(...to_canvas_pos(event));
+});
+
+window.addEventListener("mouseup", () => {
+    WORLD.stop_drag();
+});

@@ -9,6 +9,7 @@ export class World {
     #points = [];
     #polygons = [];
     #collision_lines = [];
+    #dragged_polygon = null;
 
     constructor(gravity) {
         const left = Render.to_world_x(0);
@@ -78,10 +79,16 @@ export class World {
 
     jump_all() {
         this.#points.forEach((point) => {
-            point.add_impulse(0, -100);
+            point.add_impulse(
+                Math_Helpers.get_random_between(-25, 25),
+                Math_Helpers.get_random_between(0, -100),
+            );
         });
         this.#polygons.forEach((polygons) => {
-            polygons.add_impulse(0, -100);
+            polygons.add_impulse(
+                Math_Helpers.get_random_between(-25, 25),
+                Math_Helpers.get_random_between(0, -100),
+            );
         });
     }
 
@@ -113,5 +120,33 @@ export class World {
                 Math_Helpers.get_random_between(5, 10),
             ),
         );
+    }
+
+    #to_world_vertex(x, y) {
+        return new Vertex(Render.to_world_x(x), Render.to_world_y(y));
+    }
+
+    start_drag(x, y) {
+        const vertex = this.#to_world_vertex(x, y);
+
+        for (let i = this.#polygons.length - 1; i >= 0; i--) {
+            if (this.#polygons[i].begin_drag(vertex)) {
+                this.#dragged_polygon = this.#polygons[i];
+                break;
+            }
+        }
+    }
+
+    drag(x, y) {
+        if (this.#dragged_polygon) {
+            this.#dragged_polygon.set_drag_target(this.#to_world_vertex(x, y));
+        }
+    }
+
+    stop_drag() {
+        if (this.#dragged_polygon) {
+            this.#dragged_polygon.end_drag();
+            this.#dragged_polygon = null;
+        }
     }
 }

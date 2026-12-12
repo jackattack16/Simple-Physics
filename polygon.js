@@ -3,6 +3,7 @@ import { Line2d } from "./line2d.js";
 import { Vector2D } from "./vector.js";
 import { Vertex } from "./vertex.js";
 import { Render } from "./render.js";
+import { Force2D } from "./force.js";
 
 export class Polygon {
     #vertices;
@@ -13,6 +14,11 @@ export class Polygon {
     #mass;
     #moment_of_inertia;
     #angle = 0;
+    #orderd_vertices;
+    #dragging = false;
+    #drag_local_x = 0;
+    #drag_local_y = 0;
+    #drag_target = null;
 
     constructor(vertices, mass) {
         if (vertices.length < 3) {
@@ -38,6 +44,50 @@ export class Polygon {
             3 / Render.PPM,
         );
         this.#moment_of_inertia = this.calculate_moment_of_inertia();
+
+        this.#orderd_vertices = this.sort_vertices(vertices);
+    }
+
+    sort_vertices(vertices) {
+        let min_x = vertices[0].get_x();
+        let min_x_vertices = [];
+        vertices.forEach((vertex) => {
+            if (vertex.get_x() < min_x) {
+                min_x = vertex.get_x();
+                min_x_vertices = [];
+                min_x_vertices.push(vertex);
+            }
+        });
+        let start_vertex = min_x_vertices[0];
+
+        if (min_x_vertices.length > 1) {
+            for (let i = 1; i < min_x_vertices.length; i++) {
+                if (start_vertex.get_y() < min_x_vertices[i].get_y()) {
+                    start_vertex = min_x_vertices[i];
+                }
+            }
+        }
+
+        let vertex_index = 0;
+        for (let i = 0; i < vertices.length; i++) {
+            if (vertices[i] == start_vertex) {
+                vertex_index = i;
+                break;
+            }
+        }
+
+        const orderd_vertices = [];
+        for (let i = 0; i < vertices.length; i++) {
+            orderd_vertices.push(
+                vertices[(vertex_index + i) % vertices.length],
+            );
+        }
+
+        if (Polygon.calculate_signed_area(orderd_vertices) < 0) {
+            return [orderd_vertices[0], ...orderd_vertices.slice(1).reverse()];
+        }
+
+        return orderd_vertices;
     }
 
     static calculate_centroid(points) {
@@ -70,6 +120,116 @@ export class Polygon {
         Cy = Cy / (6 * signed_area);
 
         return [Cx, Cy];
+    }
+
+    begin_drag(mouse_pos) {
+        if (!this.check_if_point_is_inside(mouse_pos)) return false;
+
+        // world-space lever arm from centroid to where you clicked
+        const r_x = mouse_pos.get_x() - this.#centroid.get_x();
+        const r_y = mouse_pos.get_y() - this.#centroid.get_y();
+
+        // undo the body's rotation to get the offset in its local frame
+        const cos = Math.cos(-this.#angle);
+        const sin = Math.sin(-this.#angle);
+        this.#drag_local_x = r_x * cos - r_y * sin;
+        this.#drag_local_y = r_x * sin + r_y * cos;
+
+        this.#drag_target = mouse_pos;
+        this.#dragging = true;
+        return true;
+    }
+
+    set_drag_target(mouse_pos) {
+        this.#drag_target = mouse_pos;
+    }
+
+    end_drag() {
+        this.#dragging = false;
+        this.#drag_target = null;
+    }
+
+    move_with_mouse() {
+        const cos = Math.cos(this.#angle);
+        const sin = Math.sin(this.#angle);
+        const r_x = this.#drag_local_x * cos - this.#drag_local_y * sin;
+        const r_y = this.#drag_local_x * sin + this.#drag_local_y * cos;
+
+        const grab_x = this.#centroid.get_x() + r_x;
+        const grab_y = this.#centroid.get_y() + r_y;
+
+        const k = this.#mass * 50;
+        const c = 2 * Math.sqrt(k * this.#mass);
+
+        let force_x = k * (this.#drag_target.get_x() - grab_x);
+        let force_y = k * (this.#drag_target.get_y() - grab_y);
+
+        const v = this.#centroid.get_velocity_vector();
+        const v_point_x = v.get_x() - this.#angular_velocity * r_y;
+        const v_point_y = v.get_y() + this.#angular_velocity * r_x;
+
+        force_x -= c * v_point_x;
+        force_y -= c * v_point_y;
+
+        const max_force = this.#mass * 200;
+        const mag = Math.hypot(force_x, force_y);
+        if (mag > max_force) {
+            force_x *= max_force / mag;
+            force_y *= max_force / mag;
+        }
+        const torque = r_x * force_y - r_y * force_x;
+
+        return {
+            force: new Force2D(force_x, force_y),
+            torque: torque,
+        };
+    }
+
+    check_if_point_is_inside(point) {
+        const p0 = this.#orderd_vertices[0];
+        const p0_q = Vector2D.from_vertices(p0, point);
+        const p0_p1 = Vector2D.from_vertices(p0, this.#orderd_vertices[1]);
+        const p0_p_n_minus_one = Vector2D.from_vertices(
+            p0,
+            this.#orderd_vertices[this.#orderd_vertices.length - 1],
+        );
+
+        const cross_1 = Vector2D.cross_product(p0_p1, p0_q);
+        const cross_2 = Vector2D.cross_product(p0_p_n_minus_one, p0_q);
+
+        if (!(cross_1 >= 0 && cross_2 <= 0)) {
+            return false;
+        }
+
+        let i = 1;
+        let cross_product = 0;
+        const n = this.#orderd_vertices.length;
+        while (i < n - 1 && cross_product >= 0) {
+            const pi = this.#orderd_vertices[i];
+            const p0_pi = Vector2D.from_vertices(p0, pi);
+
+            cross_product = Vector2D.cross_product(p0_pi, p0_q);
+
+            if (cross_product >= 0) {
+                i++;
+            }
+        }
+
+        const pi = this.#orderd_vertices[i];
+        const pi_minus_one = this.#orderd_vertices[i - 1];
+        const pi_pi_minus_one = Vector2D.from_vertices(pi_minus_one, pi);
+        const pi_point = Vector2D.from_vertices(pi_minus_one, point);
+
+        const pi_pi_plus_one_cross_pi_point = Vector2D.cross_product(
+            pi_pi_minus_one,
+            pi_point,
+        );
+
+        if (pi_pi_plus_one_cross_pi_point >= 0) {
+            return true;
+        } else {
+            return false;
+        }
     }
 
     static calculate_signed_area(points) {
@@ -112,6 +272,12 @@ export class Polygon {
             forces.push(output.Fdrag);
             net_torque += output.torque;
         });
+
+        if (this.#dragging) {
+            const drag = this.move_with_mouse();
+            forces.push(drag.force);
+            net_torque += drag.torque;
+        }
 
         const change = this.#centroid.update(dt, forces);
 
